@@ -116,11 +116,13 @@ class LanTransport:
         decoder = legacy.HaierProfileDecoder.from_file(self.config.profile_path)
         legacy.set_thread_profile(decoder, self.config.profile_path)
         credentials = self._credentials
-        ip = str(credentials.get("device_ip") or self.config.device_ip)
         while not self._stop_event.is_set():
+            ip = str(credentials.get("device_ip") or self.config.device_ip)
             if not ip:
+                # 还没拿到局域网地址（例如配置里留空，等待 UDISCOVERY 发现）。
                 self._notify_connection(False, {"stage": "missing_device_ip"})
-                return
+                self._stop_event.wait(self._next_retry_delay())
+                continue
             session_started = time.monotonic()
             self._session_received_state = False
             try:

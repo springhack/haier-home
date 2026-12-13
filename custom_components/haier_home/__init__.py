@@ -15,7 +15,7 @@ from .const import (
     PLATFORMS,
 )
 from .coordinator import HaierLocalCoordinator
-from .devices import DEVICES
+from .devices import DEVICES, DeviceSpec
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,7 +44,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             account = AccountCloud(api_config)
         cache_path = hass.config.path(".storage", DOMAIN, f"{spec.key}.json")
         client = HaierClient(api_config, cache_path=cache_path, account=account)
-        coordinator = HaierLocalCoordinator(hass, client, spec)
+
+        def on_ip_changed(changed_spec: DeviceSpec, ip: str) -> None:
+            data = dict(entry.data)
+            if data.get(changed_spec.conf_ip) == ip:
+                return
+            data[changed_spec.conf_ip] = ip
+            _LOGGER.info("%s 配置中的局域网地址更新为 %s", changed_spec.name, ip)
+            hass.config_entries.async_update_entry(entry, data=data)
+
+        coordinator = HaierLocalCoordinator(hass, client, spec, on_ip_changed=on_ip_changed)
         coordinators[spec.key] = coordinator
     for coordinator in coordinators.values():
         await coordinator.async_start()

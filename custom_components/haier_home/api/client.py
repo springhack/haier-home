@@ -55,6 +55,16 @@ class HaierClient:
         with self._condition:
             return dict(self._connection_detail)
 
+    def current_ip(self) -> str:
+        """当前实际使用的局域网地址：缓存优先，其次配置。"""
+        cached = self.cache.read().get("device_ip")
+        return str(cached or self.config.device_ip or "")
+
+    def apply_ip(self, ip: str) -> None:
+        """更新并持久化新的局域网地址。"""
+        self.config.device_ip = ip
+        self.cache.update(device_ip=ip)
+
     def add_listener(self, listener: StateListener) -> Callable[[], None]:
         """注册状态推送回调，并返回取消注册函数。"""
         self._listeners.add(listener)
