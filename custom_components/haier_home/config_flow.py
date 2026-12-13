@@ -16,13 +16,15 @@ from homeassistant.data_entry_flow import FlowResult
 
 from .api.errors import AuthenticationError, DeviceLookupError
 from .const import (
+    CONF_BOILER_IP,
+    CONF_BOILER_ID,
     CONF_FRIDGE_IP,
     CONF_PASSWORD,
     CONF_PHONE,
     CONF_WATER_HEATER_IP,
     DOMAIN,
 )
-from .devices import DEVICES, pick_cloud_device_id
+from .devices import DEVICES, DeviceSpec, pick_cloud_device_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,22 +47,33 @@ def _required(key: str, defaults: dict[str, Any]) -> Any:
     return vol.Required(key)
 
 
+def _optional(key: str, defaults: dict[str, Any]) -> Any:
+    value = defaults.get(key)
+    if value not in (None, ""):
+        return vol.Optional(key, default=value)
+    return vol.Optional(key)
+
+
 def _schema(defaults: dict[str, Any] | None = None, *, include_account: bool) -> vol.Schema:
     defaults = defaults or {}
     fields: dict[Any, Any] = {}
     if include_account:
         fields[_required(CONF_PHONE, defaults)] = str
         fields[_required(CONF_PASSWORD, defaults)] = str
-    fields[_required(CONF_FRIDGE_IP, defaults)] = str
-    fields[_required(CONF_WATER_HEATER_IP, defaults)] = str
+    for key in (CONF_FRIDGE_IP, CONF_WATER_HEATER_IP, CONF_BOILER_IP):
+        fields[_optional(key, defaults)] = str
     return vol.Schema(fields)
 
 
 def _validate_ips(user_input: dict[str, Any], errors: dict[str, str]) -> dict[str, Any]:
     data = dict(user_input)
-    for key in (CONF_FRIDGE_IP, CONF_WATER_HEATER_IP):
+    for key in (CONF_FRIDGE_IP, CONF_WATER_HEATER_IP, CONF_BOILER_IP):
+        value = data.get(key)
+        if value in (None, ""):
+            data[key] = ""
+            continue
         try:
-            data[key] = _lan_ip(data[key])
+            data[key] = _lan_ip(value)
         except vol.Invalid:
             errors[key] = "invalid_ip"
     return data
@@ -79,8 +92,14 @@ def _resolve_device_ids(phone: str, password: str) -> dict[str, str]:
             session, token, client_id, validate_auth=True, quiet=True
         )
     resolved: dict[str, str] = {}
+    missing: list[DeviceSpec] = []
     for spec in DEVICES:
-        resolved[spec.conf_id] = pick_cloud_device_id(spec, devices)
+        try:
+            resolved[spec.conf_id] = pick_cloud_device_id(spec, devices)
+        except DeviceLookupError:
+            missing.append(spec)
+    if not resolved:
+        raise DeviceLookupError(missing[0].key)
     return resolved
 
 
@@ -112,11 +131,11 @@ class HaierLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     _LOGGER.exception("海尔智家登录或匹配设备失败")
                     errors["base"] = "cannot_connect"
                 else:
-                    _LOGGER.debug("已从云端匹配冰箱和热水器模块号")
+                    _LOGGER.debug("已从云端匹配设备模块号")
                     await self.async_set_unique_id(DOMAIN)
                     data = dict(user_input)
                     data.update(device_ids)
-                    return self.async_create_entry(title="海尔本地", data=data)
+                    return self.async_create_entry(title="Haier Home", data=data)
         return self.async_show_form(
             step_id="user",
             data_schema=_schema(user_input, include_account=True),

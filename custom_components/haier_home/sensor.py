@@ -41,10 +41,12 @@ async def async_setup_entry(
 ) -> None:
     coordinators = hass.data[DOMAIN][entry.entry_id]["coordinators"]
     entities: list[SensorEntity] = [
-        HaierSensor(coordinators[item.device.key], item) for item in SENSORS
+        HaierSensor(coordinators[item.device.key], item)
+        for item in SENSORS if item.device.key in coordinators
     ]
     entities.extend(
-        HaierDetailSensor(coordinators[spec.key], spec) for spec in DEVICES
+        HaierDetailSensor(coordinators[spec.key], spec)
+        for spec in DEVICES if spec.key in coordinators
     )
     async_add_entities(entities)
 

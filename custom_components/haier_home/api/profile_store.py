@@ -23,6 +23,10 @@ _PROFILES = {
         "url": "https://resource.haigeek.com/ossdownload/resource/selfService/hardware/ugwfile/201c120000118674181700418008670000000000000000000000000000000040_20230417192637153.json",
         "sha256": "174dc02e49bdeb88d7398fd0bf0a90dc98cd5d9d276c5f24434745f3772e1447",
     },
+    "haier_profile_boiler_2.0.0.json": {
+        "url": "https://resource.haigeek.com/ossdownload/resource/selfService/hardware/ugwfile/201c120000118674190400418017060000000000000000000000000000000040_20250523142244050.json",
+        "sha256": "9749aa54964ce39a5a88773483d6607d8188a0f1cf52812a449ab87bbdb1c951",
+    },
 }
 
 

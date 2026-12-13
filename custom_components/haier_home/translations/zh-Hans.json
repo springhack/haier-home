@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Haier Home",
+        "description": "本集成通过局域网 TCP 56800 本地控制设备。登录海尔智家后按型号自动匹配模块号，并获取 LocalKey。局域网 IP 可以全部留空：集成会通过 UDISCOVERY 广播自动发现设备地址，并在地址变化时自动跟进。",
+        "data": {
+          "phone": "海尔智家手机号",
+          "password": "海尔智家密码",
+          "fridge_ip": "冰箱局域网 IP",
+          "water_heater_ip": "热水器局域网 IP",
+          "boiler_ip": "壁挂炉局域网 IP"
+        }
+      }
+    },
+    "error": {
+      "auth": "账号或密码不正确",
+      "cannot_connect": "无法连接海尔智家云端",
+      "fridge_not_found": "账号中未找到卡萨帝 BCD-501WGCTDM4SSU1 冰箱",
+      "water_heater_not_found": "账号中未找到云溪 JSQ31-16KN7SFRAGU1 热水器",
+      "invalid_ip": "请填写有效的局域网 IPv4 地址",
+      "boiler_not_found": "账号中未找到海尔 LL1PBD26-HN5SNMXGU1 壁挂炉",
+      "no_device": "账号中未找到受支持的产品（冰箱 / 燃气热水器 / 壁挂炉）"
+    },
+    "abort": {
+      "already_configured": "Haier Home 已经配置"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Haier Home",
+        "description": "更新设备的局域网地址。模块号会在保存时再次从海尔智家账号匹配。",
+        "data": {
+          "fridge_ip": "冰箱局域网 IP",
+          "water_heater_ip": "热水器局域网 IP",
+          "boiler_ip": "壁挂炉局域网 IP"
+        }
+      }
+    },
+    "error": {
+      "invalid_ip": "请填写有效的局域网 IPv4 地址"
+    }
+  }
+}

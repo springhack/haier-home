@@ -2,22 +2,22 @@
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .api import AccountCloud, HaierClient, HaierConfig
 from .const import (
-    CONF_FRIDGE_ID,
-    CONF_FRIDGE_IP,
     CONF_PASSWORD,
     CONF_PHONE,
-    CONF_WATER_HEATER_ID,
-    CONF_WATER_HEATER_IP,
     DOMAIN,
     PLATFORMS,
 )
 from .coordinator import HaierLocalCoordinator
 from .devices import DEVICES
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -26,23 +26,16 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    required = (
-        CONF_PHONE,
-        CONF_PASSWORD,
-        CONF_FRIDGE_ID,
-        CONF_FRIDGE_IP,
-        CONF_WATER_HEATER_ID,
-        CONF_WATER_HEATER_IP,
-    )
-    if any(key not in entry.data for key in required):
-        return False
     hass.data.setdefault(DOMAIN, {})
     coordinators: dict[str, HaierLocalCoordinator] = {}
     account: AccountCloud | None = None
     for spec in DEVICES:
+        if entry.data.get(spec.conf_id) in (None, ""):
+            _LOGGER.info("%s 不在账号中，跳过", spec.name)
+            continue
         api_config = HaierConfig(
             device_id=entry.data[spec.conf_id],
-            device_ip=entry.data[spec.conf_ip],
+            device_ip=entry.data.get(spec.conf_ip) or "",
             profile=spec.profile,
             phone=entry.data[CONF_PHONE],
             password=entry.data[CONF_PASSWORD],

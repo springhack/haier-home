@@ -24,8 +24,10 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinators"][WATER_HEATER.key]
-    async_add_entities([HaierWaterHeater(coordinator)])
+    coordinators = hass.data[DOMAIN][entry.entry_id]["coordinators"]
+    if WATER_HEATER.key not in coordinators:
+        return
+    async_add_entities([HaierWaterHeater(coordinators[WATER_HEATER.key])])
 
 
 class HaierWaterHeater(HaierLocalEntity, WaterHeaterEntity):

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-DOMAIN = "haier_local"
+DOMAIN = "haier_home"
 PLATFORMS = (
     "climate",
     "water_heater",
@@ -20,6 +20,8 @@ CONF_FRIDGE_IP = "fridge_ip"
 CONF_FRIDGE_ID = "fridge_id"
 CONF_WATER_HEATER_IP = "water_heater_ip"
 CONF_WATER_HEATER_ID = "water_heater_id"
+CONF_BOILER_IP = "boiler_ip"
+CONF_BOILER_ID = "boiler_id"
 
 MANUFACTURER_HAIER = "海尔"
 MANUFACTURER_CASARTE = "卡萨帝"

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from .const import (
+    CONF_BOILER_ID,
+    CONF_BOILER_IP,
     CONF_FRIDGE_ID,
     CONF_FRIDGE_IP,
     CONF_WATER_HEATER_ID,
@@ -57,7 +59,20 @@ WATER_HEATER = DeviceSpec(
     icon="mdi:water-boiler",
 )
 
-DEVICES = (FRIDGE, WATER_HEATER)
+BOILER = DeviceSpec(
+    key="boiler",
+    conf_ip=CONF_BOILER_IP,
+    conf_id=CONF_BOILER_ID,
+    name="海尔 26kW 壁挂炉",
+    manufacturer=MANUFACTURER_HAIER,
+    model="LL1PBD26-HN5SNMXGU1",
+    hw_version="",
+    sw_version="e_4.5.22",
+    profile="haier_profile_boiler_2.0.0.json",
+    icon="mdi:radiator",
+)
+
+DEVICES = (FRIDGE, WATER_HEATER, BOILER)
 DEVICE_BY_KEY = {item.key: item for item in DEVICES}
 
 
@@ -91,11 +106,12 @@ def cloud_device_matches(spec: DeviceSpec, device: Mapping[str, Any]) -> bool:
     device_name = _cloud_text(device.get("deviceName"))
     identity = {product_name, product_code, wifi_type}
     return (
-        model in identity
-        or hardware in identity
-        or model in product_name
-        or model in device_name
-        or hardware in product_name
+        bool(model) and (
+            model in identity
+            or model in product_name
+            or model in device_name
+            or (bool(hardware) and (hardware in identity or hardware in product_name))
+        )
     )
 
 

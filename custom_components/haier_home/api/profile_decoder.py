@@ -327,7 +327,17 @@ class HaierProfileDecoder:
             if text in ('true', 'false'):
                 epp_value = 1 if text == 'true' else 0
             else:
-                epp_value = int(text)
+                number = float(text)
+                scale_k = None
+                scale_c = 0.0
+                if isinstance(variants, dict):
+                    raw_k = variants.get('k')
+                    if raw_k:
+                        scale_k = float(raw_k)
+                        scale_c = float(variants.get('c') or 0.0)
+                # 状态解码为 std = raw*k + c，写回时须逆向 raw = (std - c) / k。
+                raw_number = (number - scale_c) / scale_k if scale_k else number
+                epp_value = int(round(raw_number))
         if isinstance(epp_value, bool):
             epp_value = int(epp_value)
         epp_value = int(epp_value)

@@ -27,7 +27,9 @@ async def async_setup_entry(
     coordinators = hass.data[DOMAIN][entry.entry_id]["coordinators"]
     entities = []
     for spec in FRIDGE_CLIMATES:
-        coordinator = coordinators[spec.device.key]
+        coordinator = coordinators.get(spec.device.key)
+        if coordinator is None:
+            continue
         entities.append(HaierClimate(coordinator, spec))
     async_add_entities(entities)
 

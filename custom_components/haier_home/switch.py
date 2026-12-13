@@ -30,7 +30,8 @@ async def async_setup_entry(
 ) -> None:
     coordinators = hass.data[DOMAIN][entry.entry_id]["coordinators"]
     async_add_entities(
-        HaierSwitch(coordinators[item.device.key], item) for item in SWITCHES
+        HaierSwitch(coordinators[item.device.key], item)
+        for item in SWITCHES if item.device.key in coordinators
     )
 
 

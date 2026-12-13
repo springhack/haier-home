@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
-from .devices import FRIDGE, WATER_HEATER, DeviceSpec
+from .devices import BOILER, FRIDGE, WATER_HEATER, DeviceSpec
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,6 +315,62 @@ BINARY_SENSORS = (
     BinarySpec("cycAntifreezingStatus", "循环防冻", "mdi:snowflake-check", WATER_HEATER, None, "diagnostic"),
 )
 
+# ---- 壁挂炉（LL1PBD26-HN5SNMXGU1，采暖炉协议V5_1）----
+
+BOILER_SWITCHES = (
+    SwitchSpec("onOffStatus", "电源", "mdi:power", BOILER),
+    SwitchSpec("chStatus", "采暖", "mdi:radiator", BOILER),
+    SwitchSpec("dhwStatus", "生活热水", "mdi:faucet", BOILER),
+    SwitchSpec("oneKeyWarmStatus", "一键温", "mdi:thermometer-lines", BOILER),
+    SwitchSpec("energySavingMode", "节能模式", "mdi:leaf", BOILER),
+    SwitchSpec("alarmMuteStatus", "报警静音", "mdi:volume-off", BOILER, "config"),
+)
+
+BOILER_NUMBERS = (
+    NumberSpec("chTargetTemperature", "采暖目标温度", "mdi:radiator", 35, 75, 1, "°C", BOILER, None),
+    NumberSpec("dhwTargetTemperature", "热水目标温度", "mdi:thermometer-water", 35, 60, 1, "°C", BOILER, None),
+    NumberSpec("indoorTargetTemperature", "室内目标温度", "mdi:home-thermometer", 10, 35, 1, "°C", BOILER, "config"),
+    NumberSpec("tankTargetTemperature", "水箱目标温度", "mdi:bathtub", 35, 60, 1, "°C", BOILER, "config"),
+    NumberSpec("savingTemperatureSetRatio", "节温设定比例", "mdi:thermometer-lines", 0, 255, 1, None, BOILER, "config"),
+)
+
+BOILER_SELECTS = (
+)
+
+BOILER_SENSORS = (
+    SensorSpec("chTemperature", "采暖出水温度", "mdi:thermometer", BOILER, "temperature", "°C", "measurement"),
+    SensorSpec("backTemperature", "采暖回水温度", "mdi:thermometer-chevron-down", BOILER, "temperature", "°C", "measurement"),
+    SensorSpec("dhwTemperature", "热水温度", "mdi:thermometer-water", BOILER, "temperature", "°C", "measurement"),
+    SensorSpec("inWaterTemp", "进水温度", "mdi:thermometer-water", BOILER, "temperature", "°C", "measurement"),
+    SensorSpec("indoorTemperature", "室内温度", "mdi:home-thermometer", BOILER, "temperature", "°C", "measurement"),
+    SensorSpec("outdoorTemperature1", "室外温度", "mdi:weather-partly-cloudy", BOILER, "temperature", "°C", "measurement"),
+    SensorSpec("waterPressure", "水压", "mdi:gauge", BOILER, None, "bar", "measurement"),
+    SensorSpec("waterFlux", "热水流量", "mdi:water", BOILER, None, "L/min", "measurement"),
+    SensorSpec("heatingWaterFlowRate", "采暖水流量", "mdi:water-sync", BOILER, None, "L/min", "measurement", "diagnostic"),
+    SensorSpec("runPower", "运行功率", "mdi:lightning-bolt", BOILER, None, "%", "measurement", "diagnostic"),
+    SensorSpec("fanSpeed", "风机转速", "mdi:fan", BOILER, None, "RPM", "measurement", "diagnostic"),
+    SensorSpec("burnerTemperature", "燃烧室温度", "mdi:fire", BOILER, "temperature", "°C", "measurement", "diagnostic"),
+    SensorSpec("exhaustGasTemp", "排烟温度", "mdi:smoke-detector", BOILER, "temperature", "°C", "measurement", "diagnostic"),
+    SensorSpec("gasPressure", "燃气压力", "mdi:gauge", BOILER, None, "Pa", "measurement", "diagnostic"),
+    SensorSpec("coValue", "一氧化碳", "mdi:molecule-co", BOILER, "carbon_monoxide", "ppm", "measurement", "diagnostic"),
+    SensorSpec("ch4Value", "甲烷", "mdi:molecule", BOILER, None, "ppm", "measurement", "diagnostic"),
+)
+
+BOILER_BINARY_SENSORS = (
+    BinarySpec("flameStatus", "火焰", "mdi:fire", BOILER, None),
+    BinarySpec("pumpStatus", "循环泵", "mdi:water-pump", BOILER, None),
+    BinarySpec("userWaterFlag", "正在用水", "mdi:shower", BOILER, None),
+    BinarySpec("fanRunningStatus", "风机", "mdi:fan", BOILER, None, "diagnostic"),
+    BinarySpec("antifreezingStatus", "防冻", "mdi:snowflake-alert", BOILER, None, "diagnostic"),
+    BinarySpec("ignitionStatus", "点火中", "mdi:temperature-rise", BOILER, None, "diagnostic"),
+)
+
+SWITCHES = SWITCHES + BOILER_SWITCHES
+SELECTS = SELECTS + BOILER_SELECTS
+NUMBERS = NUMBERS + BOILER_NUMBERS
+SENSORS = SENSORS + BOILER_SENSORS
+BINARY_SENSORS = BINARY_SENSORS + BOILER_BINARY_SENSORS
+
 WATER_HEATER_EXTRAS = (
     "inWaterTemp",
     "backWaterTemp",
@@ -552,6 +608,84 @@ ALARM_LABELS: dict[str, str] = {
     "wifiCommunicationErr": "WiFi通信故障",
     "circPumpAntifreezingErr": "循环泵防冻故障",
 }
+
+# 壁挂炉（采暖炉协议V5_1）告警名称，来自官方 profile。
+BOILER_ALARM_LABELS: dict[str, str] = {
+    "ctrBoardErr": "控制板故障",
+    "flameDetectionCircuitErr": "火焰检测电路故障",
+    "mainValveErr": "主阀功能故障",
+    "parasiticFlameAlarm": "寄生火焰",
+    "opParametersErr": "整机运行参数错误",
+    "displayBoardCommunicationErr": "显示板通信故障",
+    "chipCommunicationErr": "主辅芯片通信故障",
+    "displayBoardResvErr": "显示板接收故障",
+    "r485CommunicationErr": "R485通讯故障",
+    "flameNotExtinguishAlarm": "燃气阀关闭，火焰存在4S",
+    "sectionValve1Err": "分段阀1功能故障",
+    "sectionValve2Err": "分段阀2功能故障",
+    "waterSupplyValveErr": "补水阀功能故障",
+    "ignitionErr": "点火失败",
+    "airPressureSwitchOpenWithGasValveOpen": "气压开关开路（燃气阀开启，1h连续3次）",
+    "airPressureSwitchOpenWithGasValveClose": "气压开关开路（燃气阀未开启）",
+    "chOverheatingAlarm": "采暖过热",
+    "dhwOverheatingAlarm": "热水过热",
+    "windPressureSwitchErr/fanErr": "风压差开关故障或风机故障",
+    "windPressureSwitchBreakAlarm": "风压差开关意外断开",
+    "windPressureSwitchCloseAlarm": "风压差开关提前闭合",
+    "smokePipeblockedAlarm": "排烟通路不畅",
+    "waterPressureErr": "水压或水压差故障",
+    "heatingOverspeedAlarm": "加热速度过快",
+    "chSensorErr": "采暖传感器异常",
+    "chSensorLocationErr": "采暖传感器位置错误",
+    "chWaterLeakageAlarm": "采暖系统漏水、水压传感器故障或自来水水压低",
+    "chWaterPressureHighAlarm": "采暖水压过大或水压传感器故障",
+    "chWaterPressureLowAlarm": "采暖系统水压过小或水压传感器故障",
+    "cyclePumpStopWithWaterPressureSwitchClose": "循环泵未运转，水压差开关已闭合",
+    "cyclePumpRunWithWaterPressureSwitchOpen": "循环泵运转，水压差开关10S未闭合",
+    "waterFluxTooLowAlarm": "储水罐循环水流量过小",
+    "smokeNTCOpenAlarm": "烟温安全限温器开路或二次换热器超温",
+    "smokeTempSensorOpenAlarm": "烟温传感器开路",
+    "smokeTempSensorShortAlarm": "烟温传感器短路",
+    "condensateWaterFullErr": "冷凝水满故障",
+    "condensateWaterLiquidLevelSwitchAlarm": "冷凝水液位开关报警",
+    "dhwSensorOpenShortAlarm": "生活热水温度传感器故障",
+    "dhwNTCOpenAlarm": "生活热水温度传感器开路",
+    "dhwTempSensorShortAlarm": "生活热水温度传感器短路",
+    "waterNTCOpenAlarm": "自来水温度传感器开路",
+    "waterNTCShortAlarm": "自来水温度传感器短路",
+    "tankTempSensorOpenAlarm": "储水罐温度传感器开路",
+    "tankTempSensorShortAlarm": "储水罐温度传感器短路",
+    "showerBackTempSensorOpenAlarm": "洗浴回水温度传感器开路",
+    "showerBackTempSensorShortAlarm": "洗浴回水温度传感器短路",
+    "solarTempSensorOpenAlarm": "太阳能储水温度传感器开路",
+    "solarTempSensorShortAlarm": "太阳能储水温度传感器短路",
+    "chNTCOpenOrShortAlarm": "采暖温度传感器故障",
+    "chOutWaterTempSensorOpenAlarm": "采暖供水温度传感器开路",
+    "chOutWaterTempSensorShortAlarm": "采暖供水温度传感器短路",
+    "chBackTempSensorOpenAlarm": "采暖回水温度传感器开路",
+    "chBackTempSensorShortAlarm": "采暖回水温度传感器短路",
+    "antifreezingGrade3Alarm": "三级防冻",
+    "outdoorTempSensorOpenAlarm": "室外温度传感器开路",
+    "outdoorTempSensorShortAlarm": "室外温度传感器短路",
+    "indoorTempSensorOpenAlarm": "室内温度传感器开路",
+    "indoorTempSensorShortAlarm": "室内温度传感器短路",
+    "alarmSensorErr": "报警器传感器故障",
+    "alarmCommunicationErr": "报警器通讯故障",
+    "coDensityExceedAlarm": "报警器CO超标报警",
+    "ch4DensityExceedAlarm": "报警器CH4超标报警",
+    "otherErr": "其他故障状态",
+    "zeroColdWaterCyclePumpAntifreezing": "零冷水循环泵防冻",
+    "mainUnitIdConflictErr": "主机地址冲突故障",
+    "addressAbnormalErr": "地址冲突或设定级联数量与实际不符",
+    "cascadeConnectionDevOffLineErr": "级联主机掉线故障",
+    "heatExchangerOpenCircuitErr": "换热器换热器NTC开路故障",
+    "heatExchangerShortCircuitErr": "换热器NTC短路故障",
+    "headerPipeHeatingWaterOpenCircuitErr": "总管路采暖供水NTC开路故障",
+    "headerPipeHeatingWaterShortCircuitErr": "总管路采暖供水NTC短路故障",
+    "headerPipeHeatingBackWaterOpenCircuitErr": "总管路采暖回水NTC开路故障",
+    "headerPipeHeatingBackWaterShortCircuitErr": "总管路采暖回水NTC（短路）故障",
+}
+ALARM_LABELS.update(BOILER_ALARM_LABELS)
 
 _SCHEDULE_HOURS = (
     ("defWorkHour", "默认工作日时段"),
