@@ -324,6 +324,7 @@ BOILER_SWITCHES = (
     SwitchSpec("oneKeyWarmStatus", "一键温", "mdi:thermometer-lines", BOILER),
     SwitchSpec("energySavingMode", "节能模式", "mdi:leaf", BOILER),
     SwitchSpec("alarmMuteStatus", "报警静音", "mdi:volume-off", BOILER, "config"),
+    SwitchSpec("outMode", "外出模式", "mdi:exit-run", BOILER),
 )
 
 BOILER_NUMBERS = (
