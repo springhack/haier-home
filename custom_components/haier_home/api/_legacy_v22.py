@@ -12,6 +12,7 @@ import secrets
 import socket
 import ssl
 import struct
+import sys
 import time
 from urllib.parse import urlparse
 from pathlib import Path
@@ -1491,8 +1492,11 @@ def probe_local_56800(ip: str, device_id: str, local_key: str, local_key_version
         s.settimeout(0.35)
         deadline = time.monotonic() + collect_seconds
         stream = bytearray(extra + extra2)
-        frames = []
-        decrypted = []
+        # HA 长连接只统计数量，短时命令行探测才保留诊断摘要。
+        frame_count = decrypted_count = 0
+        epp_summaries = []
+        parsed_kinds = []
+        diagnostics = on_state is None or debug_raw
         next_uwt_seq = 1
         heartbeat_sent = 0
         heartbeat_decrypted_echoes = 0
@@ -1659,7 +1663,8 @@ def probe_local_56800(ip: str, device_id: str, local_key: str, local_key_version
                     print(f'[HB!] send failed: {type(e).__name__}: {e}')
                     break
                 heartbeat_sent += 1
-                print(f'[HB>] seq={next_uwt_seq} cmd=5DF2 plain EAC4/flag0 len={len(packet)}B')
+                if diagnostics:
+                    print(f'[HB>] seq={next_uwt_seq} cmd=5DF2 plain EAC4/flag0 len={len(packet)}B')
                 if debug_raw:
                     print(f'      {packet.hex(' ')}')
                 next_uwt_seq = next_uwt_seq + 1 & 4294967295
@@ -1678,7 +1683,7 @@ def probe_local_56800(ip: str, device_id: str, local_key: str, local_key_version
                 del stream[:total]
                 m = uss_decode_message(raw_msg)
                 last_rx = time.monotonic()
-                frames.append(m)
+                frame_count += 1
                 if debug_raw:
                     print_uss_message('[<] PUSH', m)
                 progressed = True
@@ -1716,29 +1721,41 @@ def probe_local_56800(ip: str, device_id: str, local_key: str, local_key_version
                                 else:
                                     pending['coap_accepted'] = True
                                     print(f'[WRITE<] CoAP accepted {pending.get('name')} {code_text}')
-                            decrypted.append({'uss_info_code': m['info_code'], 'uss_sn': m['sn'], 'biz_sn': bsn, 'data': plain, 'epp': None, 'parsed': {'kind': 'coap', 'coap': coap_msg}})
+                            decrypted_count += 1
+                            if on_state is None:
+                                parsed_kinds.append('coap')
                             continue
                         if len(plain) >= 4 and struct.unpack('>I', plain[:4])[0] in (UWT_HEARTBEAT_CMD, 24051):
                             heartbeat_decrypted_echoes += 1
                             hb_seq = struct.unpack('>I', plain[8:12])[0] if len(plain) >= 12 else None
-                            print(f'[HB<] encrypted heartbeat-like frame biz_sn={bsn} seq={hb_seq} len={len(plain)}B')
-                            decrypted.append({'uss_info_code': m['info_code'], 'uss_sn': m['sn'], 'biz_sn': bsn, 'data': plain, 'epp': None, 'parsed': {'kind': 'uwt_heartbeat', 'uwt_seq': hb_seq}})
+                            if diagnostics:
+                                print(f'[HB<] encrypted heartbeat-like frame biz_sn={bsn} seq={hb_seq} len={len(plain)}B')
+                            decrypted_count += 1
+                            if on_state is None:
+                                parsed_kinds.append('uwt_heartbeat')
                             continue
                         summary = epp_summary(plain)
                         parsed = parse_fridge_payload(plain)
                         if on_state is not None and parsed.get('kind') not in ('unknown', 'uwt_heartbeat'):
                             on_state(parsed)
-                        decrypted.append({'uss_info_code': m['info_code'], 'uss_sn': m['sn'], 'biz_sn': bsn, 'data': plain, 'epp': summary, 'parsed': parsed})
+                        decrypted_count += 1
+                        if on_state is None:
+                            parsed_kinds.append(parsed.get('kind'))
+                            if summary:
+                                epp_summaries.append(summary)
                         if parsed.get('kind') == 'full_status':
                             state_cache.apply_snapshot(parsed)
                             _resolve_pending_writes(pending_controls, state_cache.fields)
-                            print(compact_fridge_line(parsed))
+                            if diagnostics:
+                                print(compact_fridge_line(parsed))
                         elif parsed.get('kind') == 'change_status':
                             applied = state_cache.apply_changes(parsed)
                             _resolve_pending_writes(pending_controls, state_cache.fields)
-                            print(compact_change_line(applied, state_cache))
+                            if diagnostics:
+                                print(compact_change_line(applied, state_cache))
                         else:
-                            print(compact_fridge_line(parsed))
+                            if diagnostics:
+                                print(compact_fridge_line(parsed))
                         if debug_raw:
                             print(f'    [+] decrypt OK: biz_sn={bsn}, data={len(plain)}B')
                             if summary:
@@ -1768,7 +1785,8 @@ def probe_local_56800(ip: str, device_id: str, local_key: str, local_key_version
                     if uwt_cmd == 24051:
                         heartbeat_decrypted_echoes += 1
                         hb_seq = struct.unpack('>I', payload[8:12])[0] if len(payload) >= 12 else None
-                        print(f'[HB<] ACK cmd=5DF3 seq={hb_seq} len={len(payload)}B')
+                        if diagnostics:
+                            print(f'[HB<] ACK cmd=5DF3 seq={hb_seq} len={len(payload)}B')
                     else:
                         print(f'[RX] plaintext cmd={uwt_cmd!s} len={len(payload)}B')
                         if debug_raw:
@@ -1792,13 +1810,13 @@ def probe_local_56800(ip: str, device_id: str, local_key: str, local_key_version
             print(f'    session             = {resp['session']}')
             print(f'    device key version  = {device_key_version}')
             print(f'    cloud key version   = {local_key_version}')
-            print(f'    pushed uSS frames   = {len(frames)}')
-            print(f'    decrypted biz frames= {len(decrypted)}')
+            print(f'    pushed uSS frames   = {frame_count}')
+            print(f'    decrypted biz frames= {decrypted_count}')
             print(f'    heartbeat sent      = {heartbeat_sent}')
             print(f'    heartbeat-like rx   = {heartbeat_decrypted_echoes}')
             if heartbeat_enabled:
                 print(f'    last RX age         = {time.monotonic() - last_rx:.2f}s')
-        return {'stage': 'local_done', 'session': resp['session'], 'type_byte': type_byte, 'device_key_version': device_key_version, 'cloud_key_version': local_key_version, 'version_match': version_match, 'push_frames': len(frames), 'decrypted_frames': len(decrypted), 'heartbeat_sent': heartbeat_sent, 'heartbeat_like_rx': heartbeat_decrypted_echoes, 'heartbeat_interval': heartbeat_interval if heartbeat_enabled else None, 'epp': [x['epp'] for x in decrypted if x['epp']], 'parsed_kinds': [x['parsed'].get('kind') for x in decrypted], 'snapshot_log': snapshot_log}
+        return {'stage': 'local_done', 'session': resp['session'], 'type_byte': type_byte, 'device_key_version': device_key_version, 'cloud_key_version': local_key_version, 'version_match': version_match, 'push_frames': frame_count, 'decrypted_frames': decrypted_count, 'heartbeat_sent': heartbeat_sent, 'heartbeat_like_rx': heartbeat_decrypted_echoes, 'heartbeat_interval': heartbeat_interval if heartbeat_enabled else None, 'epp': epp_summaries, 'parsed_kinds': parsed_kinds, 'snapshot_log': snapshot_log}
     finally:
         try:
             s.close()
@@ -1867,7 +1885,6 @@ def show_snapshot_history(path: str):
         return
     print(f'[*] {len(full)} full-status snapshots in {path}')
     prev_map = None
-    prev_time = None
     for idx, rec in enumerate(full):
         cur = _status_byte_map_from_record(rec)
         tm = rec.get('local_time') or rec.get('ts')
@@ -1886,7 +1903,6 @@ def show_snapshot_history(path: str):
                 delta = '' if c['delta'] is None else f' ��={c['delta']:+d}'
                 print(f'       off {c['offset']:02d} {name:30s} {c['old_hex']}({c['old']}) -> {c['new_hex']}({c['new']}){delta}')
         prev_map = cur
-        prev_time = tm
 
 def main():
     ap = argparse.ArgumentParser()

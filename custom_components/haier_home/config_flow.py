@@ -17,7 +17,6 @@ from homeassistant.data_entry_flow import FlowResult
 from .api.errors import AuthenticationError, DeviceLookupError
 from .const import (
     CONF_BOILER_IP,
-    CONF_BOILER_ID,
     CONF_FRIDGE_IP,
     CONF_PASSWORD,
     CONF_PHONE,

@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from pathlib import Path
 from typing import Any
+
+
+# 账号刷新和地址发现可同时写入，重载期间还可能有两个实例共用相同路径。
+_WRITE_LOCK = threading.Lock()
 
 
 class CacheStore:
@@ -22,13 +27,14 @@ class CacheStore:
             return {}
 
     def update(self, **values: Any) -> None:
-        data = self.read()
-        data.update(values)
-        data["updated_at"] = int(time.time())
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        temporary.replace(self.path)
+        with _WRITE_LOCK:
+            data = self.read()
+            data.update(values)
+            data["updated_at"] = int(time.time())
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+            temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporary.replace(self.path)
 
     def fresh(self, seconds: int) -> bool:
         saved = self.read().get("updated_at", 0)

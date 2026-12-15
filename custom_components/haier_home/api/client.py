@@ -37,6 +37,8 @@ class HaierClient:
         self._condition = threading.Condition()
         self._listeners: set[StateListener] = set()
         self._recovery_lock = threading.Lock()
+        self._lifecycle_lock = threading.Lock()
+        self._generation = 0
         self._stopping = False
 
     @property
@@ -62,8 +64,8 @@ class HaierClient:
 
     def apply_ip(self, ip: str) -> None:
         """更新并持久化新的局域网地址。"""
-        self.config.device_ip = ip
         self.cache.update(device_ip=ip)
+        self.config.device_ip = ip
 
     def add_listener(self, listener: StateListener) -> Callable[[], None]:
         """注册状态推送回调，并返回取消注册函数。"""
@@ -75,20 +77,28 @@ class HaierClient:
 
     def start(self) -> None:
         """读取本地凭据并启动持续连接。"""
-        if not self.transport.running:
-            # profile 是随包资源，缺失时必须立即报告，禁止隐式联网下载。
-            self.config.profile_path
+        self._start(self._generation)
+
+    def _start(self, generation: int) -> None:
+        with self._lifecycle_lock:
+            if generation != self._generation or self.transport.running:
+                return
             self._stopping = False
-            self.transport.start(
-                self.cloud.credentials(), self._handle_state, self._handle_connection
-            )
+        # 凭据获取可能阻塞。卸载不能等待网络，也不能让旧线程在卸载后启动连接。
+        self.config.profile_path
+        credentials = self.cloud.credentials()
+        with self._lifecycle_lock:
+            if generation == self._generation and not self.transport.running:
+                self.transport.start(credentials, self._handle_state, self._handle_connection)
 
     async def async_start(self) -> None:
-        await asyncio.to_thread(self.start)
+        await asyncio.to_thread(self._start, self._generation)
 
     def stop(self) -> None:
-        self._stopping = True
-        self.transport.stop()
+        with self._lifecycle_lock:
+            self._generation += 1
+            self._stopping = True
+            self.transport.stop()
 
     async def async_stop(self) -> None:
         await asyncio.to_thread(self.stop)
@@ -199,17 +209,19 @@ class HaierClient:
 
     def _recover_credentials(self) -> None:
         """LocalKey 被设备拒绝时只启动一个云端恢复流程。"""
+        generation = self._generation
         if self._stopping or not self._recovery_lock.acquire(blocking=False):
             return
         try:
             self._handle_connection(False, {"stage": "refreshing_credentials"})
             credentials = self.cloud.refresh()
-            if self._stopping:
-                return
-            self.transport.stop()
-            self.transport.start(
-                credentials, self._handle_state, self._handle_connection
-            )
+            with self._lifecycle_lock:
+                if self._stopping or generation != self._generation:
+                    return
+                self.transport.stop()
+                self.transport.start(
+                    credentials, self._handle_state, self._handle_connection
+                )
         except Exception as exc:
             self._handle_connection(False, {
                 "stage": "credential_refresh_failed",

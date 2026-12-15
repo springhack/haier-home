@@ -26,8 +26,15 @@ class AccountCloud:
         data = cache.read()
         if data.get("local_key"):
             return data
-        self.refresh()
-        return cache.read()
+        with self._lock:
+            # 其他设备可能已在等待期间完成整批密钥刷新。
+            data = cache.read()
+            if not data.get("local_key"):
+                self._refresh_locked()
+                data = cache.read()
+        if not data.get("local_key"):
+            raise AuthenticationError("本次刷新未返回此设备的 LocalKey")
+        return data
 
     def refresh(self) -> None:
         with self._lock:
@@ -74,7 +81,7 @@ class AccountCloud:
                 token=token,
                 local_key=item["key"],
                 local_key_version=item.get("version"),
-                device_ip=_device_ip(selected) or config.device_ip,
+                device_ip=config.device_ip or _device_ip(selected),
                 mqtt_broker_ip=broker.get("ip"),
                 mqtt_broker_port=broker.get("port"),
             )

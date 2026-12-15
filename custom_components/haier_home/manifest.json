@@ -9,5 +9,5 @@
     "requests>=2.31.0",
     "cryptography>=41.0.0"
   ],
-  "version": "0.3.0"
+  "version": "0.3.1"
 }
